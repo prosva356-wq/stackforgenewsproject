@@ -1,0 +1,57 @@
+services:
+  postgres:
+    image: postgres:16
+    container_name: stackforge-postgres
+    environment:
+      POSTGRES_DB: stackforge_news_db
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: postgres
+    ports:
+      - "5432:5432"
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres -d stackforge_news_db"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  backend:
+    build: ./stackforgenews
+    container_name: stackforge-backend
+    depends_on:
+      postgres:
+        condition: service_healthy
+    ports:
+      - "8080:8080"
+    environment:
+      SPRING_DATASOURCE_URL: jdbc:postgresql://postgres:5432/stackforge_news_db
+      SPRING_DATASOURCE_USERNAME: postgres
+      SPRING_DATASOURCE_PASSWORD: postgres
+      SERVER_PORT: 8080
+      CORS_ALLOWED_ORIGINS: http://localhost:5173
+      JWT_SECRET: change-me-in-production-min-256-bit-secret-key-placeholder
+      JWT_EXPIRATION_MS: 86400000
+      AWS_REGION: ap-southeast-1
+      AWS_S3_BUCKET: stackforgenews-media
+      AWS_ACCESS_KEY_ID: ""
+      AWS_SECRET_ACCESS_KEY: ""
+
+  frontend:
+    build: ./stackforge-news-front
+    container_name: stackforge-frontend
+    depends_on:
+      - backend
+    ports:
+      - "5173:80"
+
+  adminer:
+    image: adminer
+    container_name: stackforge-adminer
+    ports:
+      - "8081:8080"
+    depends_on:
+      - postgres
+
+volumes:
+  pgdata:
